@@ -1,1041 +1,770 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Corporate Loan &amp; Tax Account Record Generator</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Company Loan & Verification Ledger (Admin & Record Editor)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
-  :root{
-    --bg:#e9eff6;
-    --paper:#ffffff;
-    --navy:#082247;
-    --navy-mid:#0f3a75;
-    --accent:#1a5fb4;
-    --gold-lt:#fbf6e9;
-    --ink:#162336;
-    --muted:#52647a;
-    --border:#cfdbe8;
-    --row-alt:#f7faff;
-    --hold-bg:#fff9ec;
-    --hold-bd:#e8bd55;
-    --hold-tx:#5e3e00;
-    --ok-bg:#eaf6ef;
-    --ok-tx:#126b3a;
+  :root {
+    --bg-page: #eaedf1;
+    --card-bg: #ffffff;
+    --header-grey: #4a5058;
+    --sub-grey: #f4f5f7;
+    --border-grey: #cfd4dc;
+    --text-dark: #1f242b;
+    --text-muted: #5a626e;
   }
-  *{box-sizing:border-box}
-  body{
-    margin:0;
-    background:var(--bg);
-    color:var(--ink);
-    font-family:'Inter',system-ui,-apple-system,sans-serif;
-    font-size:14.5px;
-    line-height:1.6;
-    padding:22px 16px;
+  * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+  body { margin: 0; background: var(--bg-page); color: var(--text-dark); }
+
+  /* Admin Bar */
+  .admin-topbar {
+    background: #2f353d;
+    color: #ffffff;
+    padding: 10px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  .admin-badge {
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .admin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .top-btn {
+    padding: 6px 12px;
+    border-radius: 5px;
+    border: 1px solid rgba(255,255,255,0.25);
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .top-btn:hover { background: rgba(255,255,255,0.2); }
+  .top-btn.primary { background: #6b7280; border-color: #9ca3af; }
+
+  /* Main Layout */
+  .app-wrapper {
+    display: grid;
+    grid-template-columns: 400px 1fr;
+    gap: 20px;
+    max-width: 1320px;
+    margin: 20px auto;
+    padding: 0 16px;
+  }
+  .editor-panel {
+    background: #ffffff;
+    border: 1px solid var(--border-grey);
+    border-radius: 10px;
+    padding: 18px;
+    height: fit-content;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+  }
+  .editor-panel h3 {
+    margin: 0 0 10px;
+    font-size: 15px;
+    color: var(--header-grey);
+    border-bottom: 2px solid var(--sub-grey);
+    padding-bottom: 6px;
+  }
+  .section-divider {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #374151;
+    background: var(--sub-grey);
+    padding: 6px 8px;
+    border-radius: 4px;
+    margin: 14px 0 10px;
+    letter-spacing: 0.4px;
+  }
+  .form-group { margin-bottom: 10px; }
+  .form-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  .form-group input, .form-group select, .form-group textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border-grey);
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--text-dark);
+    background: #fafafa;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    outline: none;
+    border-color: var(--header-grey);
+    background: #fff;
+  }
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .btn {
+    flex: 1;
+    padding: 9px 12px;
+    border: none;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    min-width: 100px;
+  }
+  .btn-primary { background: var(--header-grey); color: #fff; }
+  .btn-secondary { background: #e2e6ec; color: var(--text-dark); }
+  .btn-danger { background: #fee2e2; color: #991b1b; }
+
+  /* Saved Records List Box */
+  .saved-box {
+    margin-top: 16px;
+    border-top: 1px solid var(--border-grey);
+    padding-top: 12px;
+  }
+  .saved-item {
+    border: 1px solid var(--border-grey);
+    background: #f9fafb;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .saved-item-info strong { display: block; color: var(--text-dark); }
+  .saved-item-info span { color: var(--text-muted); font-size: 11px; }
+  .mini-actions { display: flex; gap: 4px; }
+  .mini-btn {
+    padding: 4px 7px;
+    font-size: 11px;
+    border: 1px solid var(--border-grey);
+    background: #fff;
+    border-radius: 4px;
+    cursor: pointer;
   }
 
-  /* Customizer Panel */
-  .editor-panel{
-    max-width:1020px;
-    margin:0 auto 20px;
-    background:#ffffff;
-    border:1px solid #c3d3e6;
-    border-radius:12px;
-    box-shadow:0 10px 30px rgba(8,34,71,.09);
-    overflow:hidden;
+  /* A4 Preview */
+  .preview-area { display: flex; justify-content: center; }
+  .a4-sheet {
+    width: 210mm;
+    min-height: 297mm;
+    background: #ffffff;
+    border: 1px solid #c5cbd3;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.08);
+    padding: 16mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
   }
-  .ep-header{
-    background:linear-gradient(90deg,var(--navy),var(--accent));
-    color:#fff;
-    padding:15px 22px;
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    flex-wrap:wrap;
-    gap:10px;
+  .doc-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--sub-grey);
+    border: 1px solid var(--border-grey);
+    border-top: 5px solid var(--header-grey);
+    border-radius: 6px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
   }
-  .ep-header h2{
-    margin:0;
-    font-size:1.05rem;
-    font-weight:700;
-    letter-spacing:.2px;
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .logo-box {
+    width: 56px;
+    height: 56px;
+    border: 1px dashed #9aa3af;
+    border-radius: 6px;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    font-size: 10px;
+    color: #7c8591;
+    text-align: center;
   }
-  .ep-actions{display:flex;gap:10px;flex-wrap:wrap}
-  .btn{
-    border:0;
-    border-radius:7px;
-    padding:9px 16px;
-    font-weight:700;
-    font-size:.85rem;
-    cursor:pointer;
-    transition:.15s;
-  }
-  .btn-pdf{background:#ffd56b;color:#082247}
-  .btn-print{background:#ffffff;color:#082247}
-  .btn-reset{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35)}
-  .btn:hover{opacity:.92}
+  .logo-box img { width: 100%; height: 100%; object-fit: contain; }
+  .org-title { font-size: 18px; font-weight: 700; color: var(--text-dark); margin: 0; }
+  .org-sub { font-size: 12px; color: var(--text-muted); margin: 2px 0 0; }
+  .header-right { text-align: right; font-size: 12px; color: var(--text-muted); line-height: 1.5; max-width: 240px; }
 
-  .ep-grid{
-    padding:18px 22px;
-    display:grid;
-    grid-template-columns:repeat(4,1fr);
-    gap:14px;
-  }
-  .fg{display:flex;flex-direction:column;gap:5px}
-  .fg.span-2{grid-column:span 2}
-  .fg label{
-    font-size:.75rem;
-    font-weight:700;
-    text-transform:uppercase;
-    letter-spacing:.4px;
-    color:var(--navy);
-  }
-  .fg input,.fg select{
-    width:100%;
-    padding:9px 11px;
-    border:1.5px solid var(--border);
-    border-radius:7px;
-    font-family:inherit;
-    font-size:.88rem;
-    color:var(--ink);
-    background:#fbfdff;
-  }
-  .fg input:focus,.fg select:focus{
-    outline:none;
-    border-color:var(--accent);
-    background:#fff;
-  }
-  .calc-summary-strip{
-    background:#f1f6fd;
-    border-top:1px solid var(--border);
-    padding:12px 22px;
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    flex-wrap:wrap;
-    gap:12px;
-    font-size:.88rem;
-  }
-  .calc-pill{
-    background:#fff;
-    border:1px solid #c7daf0;
-    border-radius:7px;
-    padding:6px 12px;
-    font-weight:700;
-    color:var(--navy);
+  .ref-bar {
+    display: flex;
+    justify-content: space-between;
+    background: #f9fafb;
+    border: 1px solid var(--border-grey);
+    padding: 9px 14px;
+    border-radius: 5px;
+    font-size: 12.5px;
+    margin-bottom: 16px;
   }
 
-  /* Corporate Document Preview Sheet (No Photo, No Signature) */
-  .sheet{
-    max-width:960px;
-    margin:0 auto;
-    background:var(--paper);
-    border:1px solid #c4d3e3;
-    border-radius:12px;
-    box-shadow:0 16px 42px rgba(8,34,71,.11);
-    overflow:hidden;
+  .sec-title {
+    background: var(--header-grey);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: 4px;
+    margin: 14px 0 8px;
+    letter-spacing: 0.3px;
   }
-  .top-ribbon{
-    height:7px;
-    background:linear-gradient(90deg,var(--navy) 0%,var(--accent) 65%,#c9961a 100%);
-  }
-  .corp-header{
-    background:linear-gradient(135deg,#071f42 0%,#0d366e 60%,#154c96 100%);
-    color:#fff;
-    padding:26px 32px 22px;
-  }
-  .ref-bar{
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    gap:12px;
-    flex-wrap:wrap;
-    border-bottom:1px solid rgba(255,255,255,.18);
-    padding-bottom:11px;
-    margin-bottom:14px;
-    font-size:.84rem;
-    letter-spacing:.35px;
-  }
-  .ref-pill{
-    background:rgba(255,255,255,.12);
-    border:1px solid rgba(255,255,255,.26);
-    padding:4px 12px;
-    border-radius:6px;
-    font-weight:700;
-  }
-  .corp-title{
-    margin:0 0 8px;
-    font-family:'Playfair Display',Georgia,serif;
-    font-size:1.82rem;
-    font-weight:700;
-    letter-spacing:.2px;
-    line-height:1.2;
-  }
-  .corp-subject{
-    margin:0 0 18px;
-    font-size:.96rem;
-    color:#dbeafe;
-    font-weight:500;
-  }
-  .corp-subject strong{color:#ffd56b}
+  .intro-text { font-size: 12.5px; color: var(--text-muted); margin: 0 0 10px; }
 
-  .kpi-strip{
-    display:grid;
-    grid-template-columns:repeat(4,1fr);
-    gap:12px;
+  table.schedule-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    margin-bottom: 14px;
   }
-  .kpi-box{
-    background:rgba(255,255,255,.10);
-    border:1px solid rgba(255,255,255,.22);
-    border-radius:8px;
-    padding:10px 14px;
+  table.schedule-tbl th {
+    background: var(--sub-grey);
+    color: var(--text-dark);
+    text-align: left;
+    padding: 8px 10px;
+    border: 1px solid var(--border-grey);
+    font-weight: 700;
   }
-  .kpi-box small{
-    display:block;
-    font-size:.7rem;
-    text-transform:uppercase;
-    letter-spacing:.5px;
-    color:#bfd8f7;
-    margin-bottom:3px;
+  table.schedule-tbl td {
+    padding: 7px 10px;
+    border: 1px solid var(--border-grey);
   }
-  .kpi-box strong{
-    display:block;
-    font-size:.92rem;
-    color:#fff;
-    font-weight:700;
-  }
-  .kpi-box.status-warn strong{color:#ffd56b}
+  table.schedule-tbl tr:nth-child(even) td { background: #fbfcfd; }
 
-  .doc-body{padding:28px 32px}
-  .sec-block{margin-bottom:24px}
-  .sec-block:last-child{margin-bottom:0}
-  .sec-head{
-    display:flex;
-    align-items:center;
-    gap:10px;
-    margin:0 0 12px;
-    padding-bottom:7px;
-    border-bottom:2px solid #e1ebf6;
+  .status-box {
+    background: var(--sub-grey);
+    border-left: 4px solid var(--header-grey);
+    border-top: 1px solid var(--border-grey);
+    border-right: 1px solid var(--border-grey);
+    border-bottom: 1px solid var(--border-grey);
+    padding: 11px 14px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    margin-bottom: 12px;
+    border-radius: 4px;
   }
-  .sec-num{
-    background:var(--navy);
-    color:#fff;
-    font-size:.76rem;
-    font-weight:800;
-    padding:3px 9px;
-    border-radius:5px;
-    letter-spacing:.4px;
+  .summary-box {
+    background: #ffffff;
+    border: 1px solid var(--border-grey);
+    padding: 11px 14px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    border-radius: 4px;
   }
-  .sec-head h2{
-    margin:0;
-    font-size:1.02rem;
-    font-weight:800;
-    color:var(--navy);
-    letter-spacing:.3px;
-    text-transform:uppercase;
+  .sig-row {
+    margin-top: 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .sig-box {
+    width: 200px;
+    border-top: 1px solid var(--border-grey);
+    padding-top: 6px;
+    text-align: center;
+    color: var(--text-dark);
+    font-weight: 600;
   }
 
-  .corp-table{
-    width:100%;
-    border-collapse:collapse;
-    border:1px solid var(--border);
-    font-size:.91rem;
-  }
-  .corp-table thead th{
-    background:var(--navy);
-    color:#fff;
-    text-align:left;
-    padding:10px 14px;
-    font-size:.78rem;
-    letter-spacing:.5px;
-    text-transform:uppercase;
-    border:1px solid var(--navy);
-  }
-  .corp-table tbody td{
-    padding:10px 14px;
-    border:1px solid var(--border);
-    vertical-align:middle;
-  }
-  .corp-table tbody tr:nth-child(even){background:var(--row-alt)}
-  .col-sno{width:68px;font-weight:700;color:var(--muted);text-align:center !important}
-  .col-key{width:270px;font-weight:700;color:var(--navy)}
-  .col-val{font-weight:600;color:var(--ink)}
-  .hl-amount{
-    display:inline-block;
-    background:#eaf2fc;
-    color:var(--navy);
-    border:1px solid #bfd7f4;
-    padding:2px 10px;
-    border-radius:5px;
-    font-weight:800;
-  }
-  .hl-charge{
-    display:inline-block;
-    background:var(--gold-lt);
-    color:#7a5200;
-    border:1px solid #e6c675;
-    padding:2px 10px;
-    border-radius:5px;
-    font-weight:800;
-  }
-  .hl-total{
-    display:inline-block;
-    background:var(--ok-bg);
-    color:var(--ok-tx);
-    border:1px solid #9fd4b6;
-    padding:2px 10px;
-    border-radius:5px;
-    font-weight:800;
+  .doc-footer {
+    margin-top: 20px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-grey);
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-muted);
   }
 
-  .detail-grid{display:grid;grid-template-columns:1fr;gap:12px}
-  .point-card{
-    border:1px solid var(--border);
-    border-left:4px solid var(--accent);
-    border-radius:8px;
-    padding:14px 16px;
-    background:#fbfdff;
+  /* Modal for Admin Credentials & Password */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
   }
-  .point-card.alert-card{
-    background:var(--hold-bg);
-    border-color:var(--hold-bd);
-    border-left:5px solid #d49400;
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: #fff;
+    border-radius: 10px;
+    max-width: 420px;
+    width: 100%;
+    padding: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
   }
-  .point-title{
-    display:flex;
-    align-items:center;
-    gap:8px;
-    font-weight:800;
-    font-size:.92rem;
-    color:var(--navy);
-    margin:0 0 6px;
-  }
-  .point-card.alert-card .point-title{color:var(--hold-tx)}
-  .point-tag{
-    font-size:.7rem;
-    font-weight:800;
-    text-transform:uppercase;
-    padding:2px 8px;
-    border-radius:4px;
-    background:#e3eefb;
-    color:var(--navy);
-  }
-  .point-card.alert-card .point-tag{
-    background:#f9e2a4;
-    color:#5e3e00;
-  }
-  .point-card p{margin:0;font-size:.91rem;color:#223247}
-  .point-card.alert-card p{color:var(--hold-tx)}
+  .modal-card h4 { margin: 0 0 12px; font-size: 16px; color: var(--text-dark); }
 
-  .atoz-highlights{
-    display:grid;
-    grid-template-columns:repeat(2,1fr);
-    gap:10px;
-    margin-bottom:12px;
-  }
-  .az-chip{
-    background:#f4f8fd;
-    border:1px solid #d6e3f2;
-    border-radius:7px;
-    padding:9px 12px;
-    font-size:.85rem;
-  }
-  .az-chip strong{color:var(--navy)}
-  .full-ledger-box{
-    background:#f9fbfe;
-    border:1px solid var(--border);
-    border-radius:8px;
-    padding:15px 17px;
-    font-size:.91rem;
-    color:#1c2d42;
-  }
-  .full-ledger-box .lbl{
-    display:block;
-    font-size:.75rem;
-    font-weight:800;
-    text-transform:uppercase;
-    letter-spacing:.5px;
-    color:var(--accent);
-    margin-bottom:6px;
-  }
-
-  .corp-footer{
-    background:#082247;
-    color:#dbeafe;
-    padding:14px 32px;
-    font-size:.82rem;
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    flex-wrap:wrap;
-    gap:10px;
-  }
-
-  @media(max-width:820px){
-    .ep-grid{grid-template-columns:repeat(2,1fr)}
-    .kpi-strip{grid-template-columns:repeat(2,1fr)}
-    .atoz-highlights{grid-template-columns:1fr}
-  }
-  @media(max-width:520px){
-    .ep-grid,.kpi-strip{grid-template-columns:1fr}
-    .fg.span-2{grid-column:span 1}
-    .corp-header,.doc-body,.corp-footer{padding:18px}
-    .col-key{width:155px}
-  }
-  @media print{
-    body{background:#fff;padding:0}
-    .editor-panel{display:none !important}
-    .sheet{box-shadow:none;border:0;border-radius:0;max-width:100%}
+  @media (max-width: 980px) {
+    .app-wrapper { grid-template-columns: 1fr; }
+    .a4-sheet { width: 100%; min-height: auto; padding: 14px; }
   }
 </style>
 </head>
 <body>
 
-<!-- CUSTOMIZER CONTROL PANEL (NO PHOTO / NO SIGNATURE) -->
-<div class="editor-panel" id="control-panel">
-  <div class="ep-header">
-    <h2>Customize Header, Customer Account, Loan Amount, Tax &amp; Charges — Instant Corporate PDF</h2>
-    <div class="ep-actions">
-      <button type="button" class="btn btn-reset" onclick="resetDefaults()">Reset Default</button>
-      <button type="button" class="btn btn-print" onclick="window.print()">Print Page</button>
-      <button type="button" class="btn btn-pdf" onclick="generateCorporatePDF()">Generate &amp; Download PDF</button>
-    </div>
+<!-- Top Admin Control Bar -->
+<div class="admin-topbar">
+  <div class="admin-badge">
+    <span>Admin Mode:</span>
+    <strong id="topAdminName">Admin</strong>
+    <span style="opacity:0.75;font-size:11px;" id="topAdminEmail"></span>
   </div>
-
-  <div class="ep-grid">
-    <div class="fg span-2">
-      <label>Header Title</label>
-      <input type="text" id="in-title" value="TDS Tax Verification & Loan Account Record" oninput="syncDoc()">
-    </div>
-    <div class="fg">
-      <label>Reference No.</label>
-      <input type="text" id="in-ref" value="TDS-VER/2026/970139" oninput="syncDoc()">
-    </div>
-    <div class="fg">
-      <label>Date of Record</label>
-      <input type="text" id="in-date" value="05 December 2026" oninput="syncDoc()">
-    </div>
-
-    <div class="fg">
-      <label>Customer / Account Holder Name</label>
-      <input type="text" id="in-holder" value="MRS. JOLLY RAMTHIANGHLIMI" oninput="syncDoc()">
-    </div>
-    <div class="fg">
-      <label>Bank Name</label>
-      <input type="text" id="in-bank" value="Mizoram Rural Bank" oninput="syncDoc()">
-    </div>
-    <div class="fg">
-      <label>Branch Name</label>
-      <input type="text" id="in-branch" value="Sesawng" oninput="syncDoc()">
-    </div>
-    <div class="fg">
-      <label>Record Status</label>
-      <input type="text" id="in-status" value="Pending TDS Tax Verification" oninput="syncDoc()">
-    </div>
-
-    <div class="fg">
-      <label>Customer Account Number</label>
-      <input type="text" id="in-acc" value="97013937084" oninput="syncDoc()">
-    </div>
-    <div class="fg">
-      <label>IFSC Code</label>
-      <input type="text" id="in-ifsc" value="SBIN0RRMIGB" oninput="syncDoc()">
-    </div>
-    <div class="fg">
-      <label>Loan Amount (₹)</label>
-      <input type="number" id="in-loan" value="1000000" min="0" step="100" oninput="syncDoc()">
-    </div>
-    <div class="fg">
-      <label>Tax Type Name</label>
-      <input type="text" id="in-tax-name" value="TDS Tax Verification" oninput="syncDoc()">
-    </div>
-
-    <div class="fg">
-      <label>Charge Amount (₹)</label>
-      <input type="number" id="in-charge" value="19200" min="0" step="10" oninput="syncDoc()">
-    </div>
-    <div class="fg">
-      <label>Charge Mode</label>
-      <select id="in-charge-mode" onchange="syncDoc()">
-        <option value="2" selected>only Double (2x)</option>
-        <option value="1">Single (1x)</option>
-      </select>
-    </div>
-    <div class="fg span-2">
-      <label>Total Transferable Amount Calculation</label>
-      <select id="in-transfer-mode" onchange="syncDoc()">
-        <option value="add" selected>Loan Amount + Total Tax Charge (Transferable Credit)</option>
-        <option value="principal">Sanctioned Loan Principal Only</option>
-        <option value="deduct">Loan Amount − Total Tax Charge</option>
-      </select>
-    </div>
-  </div>
-
-  <div class="calc-summary-strip">
-    <div class="calc-pill">Loan Amount: <span id="bar-loan">₹10,00,000</span></div>
-    <div class="calc-pill">Tax (<span id="bar-tax-lbl">TDS Tax Verification</span>): <span id="bar-charge">19,200 only Double (₹38,400)</span></div>
-    <div class="calc-pill" style="background:#eaf6ef;border-color:#9fd4b6;color:#126b3a">Total Amount Transfer: <span id="bar-total">₹10,38,400</span></div>
+  <div class="admin-actions">
+    <button class="top-btn" onclick="openModal('adminAuthModal')">Admin Profile & Password</button>
+    <button class="top-btn primary" onclick="saveCurrentRecord()">Save Record</button>
+    <button class="top-btn" onclick="downloadPDF()">Download PDF</button>
   </div>
 </div>
 
-<!-- LIVE CORPORATE DOCUMENT PREVIEW -->
-<div class="sheet" id="document-sheet">
-  <div class="top-ribbon"></div>
+<div class="app-wrapper">
+  <!-- Left Side Full Editable Panel -->
+  <div class="editor-panel">
+    <h3>Full Editable Controls</h3>
 
-  <header class="corp-header">
-    <div class="ref-bar">
-      <span class="ref-pill">REF: <span id="v-ref">TDS-VER/2026/970139</span></span>
-      <span><strong>DATE:</strong> <span id="v-date-upper">05 DECEMBER 2026</span></span>
+    <div class="section-divider">1. Header & Logo</div>
+    <div class="form-group">
+      <label>Upload Custom Logo</label>
+      <input type="file" id="logoInput" accept="image/*" onchange="loadLogo(event)">
     </div>
-    <h1 class="corp-title" id="v-title">TDS Tax Verification &amp; Loan Account Record</h1>
-    <p class="corp-subject">
-      <strong>Subject:</strong> Loan Amount (<strong id="v-sub-loan">₹10,00,000</strong>), <span id="v-sub-tax">TDS Tax Verification</span> Charges (<strong id="v-sub-charge">19,200 only Double</strong>) &amp; Total Amount Transfer (<strong id="v-sub-total">₹10,38,400</strong>)
-    </p>
+    <div class="form-group">
+      <label>Header Title</label>
+      <input type="text" id="inOrgName" value="MY COMPANY PRIVATE LIMITED" oninput="updateDoc()">
+    </div>
+    <div class="form-group">
+      <label>Header Subtitle</label>
+      <input type="text" id="inOrgSub" value="Internal Loan & Verification Record" oninput="updateDoc()">
+    </div>
+    <div class="form-group">
+      <label>Right Side Address / Contact</label>
+      <textarea id="inOrgAddr" rows="2" oninput="updateDoc()">Office Address Line 1&#10;City, State - Pincode | Contact Info</textarea>
+    </div>
 
-    <div class="kpi-strip">
-      <div class="kpi-box">
-        <small>Account Holder Name</small>
-        <strong id="v-kpi-holder">MRS. JOLLY RAMTHIANGHLIMI</strong>
+    <div class="section-divider">2. Client & Bank Details</div>
+    <div class="form-group">
+      <label>Account Holder Name</label>
+      <input type="text" id="inCustName" value="RAJU HARSING VANJARI" oninput="updateDoc()">
+    </div>
+    <div class="form-group">
+      <label>Bank Name</label>
+      <input type="text" id="inBankName" value="State Bank of India" oninput="updateDoc()">
+    </div>
+    <div class="form-group">
+      <label>Branch Name</label>
+      <input type="text" id="inBranchName" value="Pachora" oninput="updateDoc()">
+    </div>
+    <div class="form-group">
+      <label>Account Number</label>
+      <input type="text" id="inAccNo" value="30435802010" oninput="updateDoc()">
+    </div>
+    <div class="form-group">
+      <label>IFSC Code</label>
+      <input type="text" id="inIfsc" value="SBIN0000441" oninput="updateDoc()">
+    </div>
+
+    <div class="section-divider">3. Loan, Item, Charges & Date</div>
+    <div class="form-group">
+      <label>Loan Amount</label>
+      <input type="text" id="inLoanAmt" value="Rs. 5,00,000" oninput="updateDoc()">
+    </div>
+    <div class="form-group">
+      <label>Verification / Processing Item (Editable)</label>
+      <input type="text" id="inItemType" list="itemOptions" value="Account & Document Verification" oninput="updateDoc()">
+      <datalist id="itemOptions">
+        <option value="Account & Document Verification">
+        <option value="NOC Clearance Check">
+        <option value="TDS Statement Reconciliation">
+        <option value="File Processing & Audit">
+      </datalist>
+    </div>
+    <div class="form-group">
+      <label>Applicable Fee / Charge Note</label>
+      <input type="text" id="inCharges" value="Rs. 14,950 (Internal Processing Record)" oninput="updateDoc()">
+    </div>
+    <div class="form-group">
+      <label>Scheduled Transfer Amount</label>
+      <input type="text" id="inTotalTransfer" value="Rs. 5,00,000" oninput="updateDoc()">
+    </div>
+    <div class="form-group">
+      <label>Record / Transfer Date</label>
+      <input type="text" id="inDate" value="09 December 2026" oninput="updateDoc()">
+    </div>
+
+    <div class="section-divider">4. Editable Text & Signatory</div>
+    <div class="form-group">
+      <label>Section 2 Note (Auto-filled, editable)</label>
+      <textarea id="inStatusCustom" rows="4" oninput="renderParagraphsOnly()"></textarea>
+    </div>
+    <div class="form-group">
+      <label>Section 3 Summary (Auto-filled, editable)</label>
+      <textarea id="inSummaryCustom" rows="3" oninput="renderParagraphsOnly()"></textarea>
+    </div>
+    <div class="form-group">
+      <label>Authorized Signatory Name</label>
+      <input type="text" id="inSignatory" value="Authorized Officer" oninput="updateDoc()">
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="regenerateRef()">New Ref No.</button>
+      <button class="btn btn-secondary" onclick="resetAutoText()">Reset Text</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveCurrentRecord()">Save to Admin List</button>
+      <button class="btn btn-primary" onclick="downloadPDF()">Download PDF</button>
+    </div>
+
+    <!-- Saved Admin Records -->
+    <div class="saved-box">
+      <strong style="font-size:13px;display:block;margin-bottom:8px;">Saved Records (<span id="savedCount">0</span>)</strong>
+      <div id="savedRecordsList"></div>
+    </div>
+  </div>
+
+  <!-- Right Side A4 Document Preview -->
+  <div class="preview-area">
+    <div class="a4-sheet" id="pdfDocument">
+      <div>
+        <div class="doc-header">
+          <div class="header-left">
+            <div class="logo-box" id="logoPreview">LOGO</div>
+            <div>
+              <h1 class="org-title" id="outOrgName">MY COMPANY PRIVATE LIMITED</h1>
+              <p class="org-sub" id="outOrgSub">Internal Loan & Verification Record</p>
+            </div>
+          </div>
+          <div class="header-right" id="outOrgAddr">
+            Office Address Line 1<br>City, State - Pincode | Contact Info
+          </div>
+        </div>
+
+        <div class="ref-bar">
+          <span><strong>Reference No.:</strong> <span id="outRefNo">AUTO-REF-001</span></span>
+          <span><strong>Record Date:</strong> <span id="outTopDate">09 December 2026</span></span>
+        </div>
+
+        <div class="sec-title">1. Client, Loan & Verification Schedule</div>
+        <p class="intro-text">
+          Internal record summarizing client account details, loan figure, verification item, fee note, and scheduled date.
+        </p>
+
+        <table class="schedule-tbl">
+          <thead>
+            <tr>
+              <th style="width: 12%;">S. No.</th>
+              <th style="width: 40%;">Particulars</th>
+              <th style="width: 48%;">Recorded Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>01</td><td>Account Holder Name</td><td id="tCustName"><strong>RAJU HARSING VANJARI</strong></td></tr>
+            <tr><td>02</td><td>Bank Name</td><td id="tBankName">State Bank of India</td></tr>
+            <tr><td>03</td><td>Branch Name</td><td id="tBranchName">Pachora</td></tr>
+            <tr><td>04</td><td>Account Number</td><td id="tAccNo">30435802010</td></tr>
+            <tr><td>05</td><td>IFSC Code</td><td id="tIfsc">SBIN0000441</td></tr>
+            <tr><td>06</td><td>Loan Amount</td><td id="tLoanAmt">Rs. 5,00,000</td></tr>
+            <tr><td>07</td><td>Verification / Processing Item</td><td id="tItemType">Account & Document Verification</td></tr>
+            <tr><td>08</td><td>Applicable Fee / Charge Note</td><td id="tCharges">Rs. 14,950 (Internal Processing Record)</td></tr>
+            <tr><td>09</td><td>Scheduled Transfer Amount</td><td id="tTotalTransfer">Rs. 5,00,000</td></tr>
+            <tr><td>10</td><td>Record / Transfer Date</td><td id="tDate">09 December 2026</td></tr>
+          </tbody>
+        </table>
+
+        <div class="sec-title">2. Internal Processing & <span id="sec2TitleType">Account & Document Verification</span></div>
+        <div class="status-box" id="outStatusText"></div>
+
+        <div class="sec-title">3. Summary Record</div>
+        <div class="summary-box" id="outSummaryText"></div>
+
+        <div class="sig-row">
+          <div>Prepared by: <strong id="outAdminBy">Admin</strong></div>
+          <div class="sig-box" id="outSignatory">Authorized Officer</div>
+        </div>
       </div>
-      <div class="kpi-box">
-        <small>Loan Amount</small>
-        <strong id="v-kpi-loan">₹10,00,000</strong>
-      </div>
-      <div class="kpi-box">
-        <small>Total Amount Transfer</small>
-        <strong id="v-kpi-total">₹10,38,400</strong>
-      </div>
-      <div class="kpi-box status-warn">
-        <small>Record Status</small>
-        <strong id="v-kpi-status">Pending TDS Tax Verification</strong>
+
+      <div class="doc-footer">
+        <span id="outFooterLeft">RAJU HARSING VANJARI | State Bank of India Pachora | A/c: 30435802010 | 09 December 2026</span>
+        <span>Page 1 of 1</span>
       </div>
     </div>
-  </header>
+  </div>
+</div>
 
-  <main class="doc-body">
-
-    <!-- Section 1: Summary Table -->
-    <section class="sec-block">
-      <div class="sec-head">
-        <span class="sec-num">SECTION 01</span>
-        <h2>Bank Account, Tax &amp; Financial Summary Table</h2>
-      </div>
-      <table class="corp-table">
-        <thead>
-          <tr>
-            <th class="col-sno">S.No.</th>
-            <th class="col-key">Particulars</th>
-            <th>Recorded Details</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td class="col-sno">01</td>
-            <td class="col-key">Account Holder Name</td>
-            <td class="col-val" id="t-holder">MRS. JOLLY RAMTHIANGHLIMI</td>
-          </tr>
-          <tr>
-            <td class="col-sno">02</td>
-            <td class="col-key">Bank Name</td>
-            <td class="col-val" id="t-bank">Mizoram Rural Bank</td>
-          </tr>
-          <tr>
-            <td class="col-sno">03</td>
-            <td class="col-key">Branch Name</td>
-            <td class="col-val" id="t-branch">Sesawng</td>
-          </tr>
-          <tr>
-            <td class="col-sno">04</td>
-            <td class="col-key">Account Number</td>
-            <td class="col-val" id="t-acc">97013937084</td>
-          </tr>
-          <tr>
-            <td class="col-sno">05</td>
-            <td class="col-key">IFSC Code</td>
-            <td class="col-val" id="t-ifsc">SBIN0RRMIGB</td>
-          </tr>
-          <tr>
-            <td class="col-sno">06</td>
-            <td class="col-key">Loan Amount</td>
-            <td class="col-val"><span class="hl-amount" id="t-loan">10,00,000 (Ten Lakh Rupees Only)</span></td>
-          </tr>
-          <tr>
-            <td class="col-sno">07</td>
-            <td class="col-key">Applicable Tax Type</td>
-            <td class="col-val" id="t-tax-name">TDS Tax Verification</td>
-          </tr>
-          <tr>
-            <td class="col-sno">08</td>
-            <td class="col-key">Tax Verification Charges</td>
-            <td class="col-val"><span class="hl-charge" id="t-charge">19,200 only Double (Total: ₹38,400)</span></td>
-          </tr>
-          <tr>
-            <td class="col-sno">09</td>
-            <td class="col-key">Total Amount Transfer</td>
-            <td class="col-val"><span class="hl-total" id="t-total">₹10,38,400 (Ten Lakh Thirty Eight Thousand Four Hundred Rupees Only)</span></td>
-          </tr>
-          <tr>
-            <td class="col-sno">10</td>
-            <td class="col-key">Date of Record</td>
-            <td class="col-val" id="t-date">05 December 2026</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-
-    <!-- Section 2: Disbursement Hold Details -->
-    <section class="sec-block">
-      <div class="sec-head">
-        <span class="sec-num">SECTION 02</span>
-        <h2>Why Loan Disbursement Is Currently On Hold</h2>
-      </div>
-      <div class="detail-grid">
-        <div class="point-card">
-          <div class="point-title"><span class="point-tag">Account Overview</span> Account &amp; Beneficiary Overview</div>
-          <p id="p-overview"></p>
-        </div>
-        <div class="point-card alert-card">
-          <div class="point-title"><span class="point-tag">Disbursement Hold</span> Reason Why the Loan Is Not Going Through Yet</div>
-          <p id="p-reason"></p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Section 3: Tax Rationale & Terms -->
-    <section class="sec-block">
-      <div class="sec-head">
-        <span class="sec-num">SECTION 03</span>
-        <h2>Why Tax Verification Applies &amp; Terms and Conditions</h2>
-      </div>
-      <div class="detail-grid">
-        <div class="point-card">
-          <div class="point-title"><span class="point-tag">Tax Compliance</span> Why <span id="lbl-tax-sec3">TDS Tax Verification</span> Applies</div>
-          <p id="p-why-tax"></p>
-        </div>
-        <div class="point-card">
-          <div class="point-title"><span class="point-tag">Mandatory Terms</span> Terms &amp; Conditions</div>
-          <p id="p-terms"></p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Section 4: Complete A to Z Account & Compliance Record -->
-    <section class="sec-block">
-      <div class="sec-head">
-        <span class="sec-num">SECTION 04</span>
-        <h2>Complete A to Z Account &amp; Compliance Record (Paragraph Format)</h2>
-      </div>
-
-      <div class="atoz-highlights">
-        <div class="az-chip" id="chip-1"></div>
-        <div class="az-chip" id="chip-2"></div>
-        <div class="az-chip" id="chip-3"></div>
-        <div class="az-chip" id="chip-4"></div>
-      </div>
-
-      <div class="full-ledger-box">
-        <span class="lbl">Complete A-to-Z Compliance Statement (Zero Omitted Details)</span>
-        <p style="margin:0" id="p-atoz"></p>
-      </div>
-    </section>
-
-  </main>
-
-  <footer class="corp-footer">
-    <span id="f-left">MRS. JOLLY RAMTHIANGHLIMI | Mizoram Rural Bank (Sesawng) | A/c: 97013937084 | 05 December 2026</span>
-    <span id="f-right">REF: TDS-VER/2026/970139 • Total Transfer: ₹10,38,400</span>
-  </footer>
+<!-- Admin Profile & Password Modal -->
+<div class="modal-backdrop" id="adminAuthModal">
+  <div class="modal-card">
+    <h4>Admin Profile & Password Settings</h4>
+    <div class="form-group">
+      <label>Admin Name</label>
+      <input type="text" id="cfgAdminName" value="Admin">
+    </div>
+    <div class="form-group">
+      <label>Admin Email</label>
+      <input type="email" id="cfgAdminEmail" value="admin@example.com">
+    </div>
+    <div class="form-group">
+      <label>Admin Password</label>
+      <input type="password" id="cfgAdminPass" value="1234">
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="closeModal('adminAuthModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveAdminProfile()">Save Admin Settings</button>
+    </div>
+  </div>
 </div>
 
 <script>
-  const DEFAULTS = {
-    title: "TDS Tax Verification & Loan Account Record",
-    ref: "TDS-VER/2026/970139",
-    date: "05 December 2026",
-    holder: "MRS. JOLLY RAMTHIANGHLIMI",
-    bank: "Mizoram Rural Bank",
-    branch: "Sesawng",
-    status: "Pending TDS Tax Verification",
-    acc: "97013937084",
-    ifsc: "SBIN0RRMIGB",
-    loan: 1000000,
-    taxName: "TDS Tax Verification",
-    charge: 19200,
-    chargeMode: "2",
-    transferMode: "add"
-  };
+  const ADMIN_KEY = 'company_admin_profile_v1';
+  const RECORDS_KEY = 'company_loan_records_v1';
+  let randomSuffix = Math.floor(1000 + Math.random() * 9000);
+  let manualTextOverride = false;
+  let uploadedLogoData = '';
 
-  function fmtNum(n){
-    return Math.round(Number(n || 0)).toLocaleString("en-IN");
+  function getAdminProfile() {
+    try {
+      return JSON.parse(localStorage.getItem(ADMIN_KEY)) || {
+        name: 'Admin',
+        email: 'admin@example.com',
+        pass: '1234'
+      };
+    } catch (e) {
+      return { name: 'Admin', email: 'admin@example.com', pass: '1234' };
+    }
   }
 
-  function numberToIndianWords(num){
-    num = Math.round(Number(num || 0));
-    if(num === 0) return "Zero Rupees Only";
-    const ones = ["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten",
-      "Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
-    const tens = ["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
-    function twoDigits(n){
-      if(n < 20) return ones[n];
-      return tens[Math.floor(n/10)] + (n%10 ? " " + ones[n%10] : "");
-    }
-    function threeDigits(n){
-      let str = "";
-      if(Math.floor(n/100) > 0){
-        str += ones[Math.floor(n/100)] + " Hundred";
-        if(n%100) str += " ";
-      }
-      if(n%100) str += twoDigits(n%100);
-      return str;
-    }
-    let parts = [];
-    const crore = Math.floor(num / 10000000); num %= 10000000;
-    const lakh = Math.floor(num / 100000); num %= 100000;
-    const thousand = Math.floor(num / 1000); num %= 1000;
-    if(crore) parts.push(threeDigits(crore) + " Crore");
-    if(lakh) parts.push(twoDigits(lakh) + " Lakh");
-    if(thousand) parts.push(twoDigits(thousand) + " Thousand");
-    if(num) parts.push(threeDigits(num));
-    return parts.join(" ") + " Rupees Only";
-  }
-
-  function getRecordState(){
-    const title = document.getElementById("in-title").value.trim() || DEFAULTS.title;
-    const ref = document.getElementById("in-ref").value.trim() || DEFAULTS.ref;
-    const dateStr = document.getElementById("in-date").value.trim() || DEFAULTS.date;
-    const holder = document.getElementById("in-holder").value.trim() || DEFAULTS.holder;
-    const bank = document.getElementById("in-bank").value.trim() || DEFAULTS.bank;
-    const branch = document.getElementById("in-branch").value.trim() || DEFAULTS.branch;
-    const status = document.getElementById("in-status").value.trim() || DEFAULTS.status;
-    const acc = document.getElementById("in-acc").value.trim() || DEFAULTS.acc;
-    const ifsc = document.getElementById("in-ifsc").value.trim().toUpperCase() || DEFAULTS.ifsc;
-    const loan = Math.max(0, Number(document.getElementById("in-loan").value || 0));
-    const taxName = document.getElementById("in-tax-name").value.trim() || DEFAULTS.taxName;
-    const singleCharge = Math.max(0, Number(document.getElementById("in-charge").value || 0));
-    const mult = Number(document.getElementById("in-charge-mode").value || 2);
-    const transferMode = document.getElementById("in-transfer-mode").value;
-
-    const totalCharge = singleCharge * mult;
-    let totalTransfer = loan + totalCharge;
-    if(transferMode === "principal") totalTransfer = loan;
-    else if(transferMode === "deduct") totalTransfer = Math.max(0, loan - totalCharge);
-
-    const loanFmt = fmtNum(loan);
-    const singleChargeFmt = fmtNum(singleCharge);
-    const totalChargeFmt = fmtNum(totalCharge);
-    const totalTransferFmt = fmtNum(totalTransfer);
-    const chargePhrase = (mult === 2)
-      ? `${singleChargeFmt} only Double`
-      : `Rs. ${singleChargeFmt} (Single)`;
-    const chargePhraseWithTotal = (mult === 2)
-      ? `${singleChargeFmt} only Double (Total Tax Charge: Rs. ${totalChargeFmt})`
-      : `Rs. ${singleChargeFmt} (Single Charge)`;
-
-    return {
-      title, ref, dateStr, holder, bank, branch, status, acc, ifsc,
-      loan, taxName, singleCharge, mult, totalCharge, totalTransfer,
-      loanFmt, singleChargeFmt, totalChargeFmt, totalTransferFmt,
-      chargePhrase, chargePhraseWithTotal,
-      loanWords: numberToIndianWords(loan),
-      totalWords: numberToIndianWords(totalTransfer)
+  function saveAdminProfile() {
+    const profile = {
+      name: document.getElementById('cfgAdminName').value.trim() || 'Admin',
+      email: document.getElementById('cfgAdminEmail').value.trim(),
+      pass: document.getElementById('cfgAdminPass').value
     };
+    localStorage.setItem(ADMIN_KEY, JSON.stringify(profile));
+    syncAdminUI();
+    closeModal('adminAuthModal');
   }
 
-  function syncDoc(){
-    const s = getRecordState();
-
-    document.getElementById("bar-loan").textContent = "₹" + s.loanFmt;
-    document.getElementById("bar-tax-lbl").textContent = s.taxName;
-    document.getElementById("bar-charge").textContent = (s.mult === 2)
-      ? `${s.singleChargeFmt} only Double (₹${s.totalChargeFmt})`
-      : `₹${s.singleChargeFmt}`;
-    document.getElementById("bar-total").textContent = "₹" + s.totalTransferFmt;
-
-    document.getElementById("v-ref").textContent = s.ref;
-    document.getElementById("v-date-upper").textContent = s.dateStr.toUpperCase();
-    document.getElementById("v-title").textContent = s.title;
-    document.getElementById("v-sub-loan").textContent = "₹" + s.loanFmt;
-    document.getElementById("v-sub-tax").textContent = s.taxName;
-    document.getElementById("v-sub-charge").textContent = s.chargePhrase;
-    document.getElementById("v-sub-total").textContent = "₹" + s.totalTransferFmt;
-
-    document.getElementById("v-kpi-holder").textContent = s.holder;
-    document.getElementById("v-kpi-loan").textContent = "₹" + s.loanFmt;
-    document.getElementById("v-kpi-total").textContent = "₹" + s.totalTransferFmt;
-    document.getElementById("v-kpi-status").textContent = s.status;
-
-    document.getElementById("t-holder").textContent = s.holder;
-    document.getElementById("t-bank").textContent = s.bank;
-    document.getElementById("t-branch").textContent = s.branch;
-    document.getElementById("t-acc").textContent = s.acc;
-    document.getElementById("t-ifsc").textContent = s.ifsc;
-    document.getElementById("t-loan").textContent = `${s.loanFmt} (${s.loanWords})`;
-    document.getElementById("t-tax-name").textContent = s.taxName;
-    document.getElementById("t-charge").textContent = s.chargePhraseWithTotal;
-    document.getElementById("t-total").textContent = `₹${s.totalTransferFmt} (${s.totalWords})`;
-    document.getElementById("t-date").textContent = s.dateStr;
-
-    document.getElementById("p-overview").innerHTML =
-      `This record pertains to <strong>${s.holder}</strong>, registered under <strong>${s.bank}, ${s.branch} branch</strong>, Account Number <strong>${s.acc}</strong>, with IFSC Code <strong>${s.ifsc}</strong>. The sanctioned loan amount on file is <strong>₹${s.loanFmt}</strong>, the applicable tax category is <strong>${s.taxName}</strong> with charges recorded as <strong>${s.chargePhrase}</strong>, and the total transferable disbursement amount is <strong>₹${s.totalTransferFmt}</strong> as of <strong>${s.dateStr}</strong>.`;
-
-    document.getElementById("p-reason").innerHTML =
-      `The transfer of <strong>₹${s.totalTransferFmt}</strong> (Loan Principal <strong>₹${s.loanFmt}</strong> + <strong>${s.taxName}</strong> adjustment) to Account Number <strong>${s.acc}</strong> has not been released because mandatory pre-disbursement tax verification steps remain incomplete. Until the required verification entry—specifically the <strong>${s.taxName}</strong> charges of <strong>${s.chargePhrase}</strong>—is completed and logged in the processing ledger, the payout gateway remains on hold and funds are not credited to the account.`;
-
-    document.getElementById("lbl-tax-sec3").textContent = s.taxName;
-    document.getElementById("p-why-tax").innerHTML =
-      `Under standard tax deduction and financial compliance procedures, <strong>${s.taxName}</strong> is conducted to validate tax ledger alignment and account eligibility prior to final fund release. Because this step is part of the pre-release audit trail, the file cannot move to final payout of <strong>₹${s.totalTransferFmt}</strong> until the <strong>${s.chargePhrase}</strong> verification requirement is recorded on <strong>${s.dateStr}</strong>.`;
-
-    document.getElementById("p-terms").innerHTML =
-      `All mandatory bank fields—Bank Name (<strong>${s.bank}</strong>), Branch Name (<strong>${s.branch}</strong>), Account Holder Name (<strong>${s.holder}</strong>), Account Number (<strong>${s.acc}</strong>), and IFSC Code (<strong>${s.ifsc}</strong>)—must match official bank records. The loan principal is <strong>₹${s.loanFmt}</strong>, the applicable tax is <strong>${s.taxName}</strong> (<strong>${s.chargePhrase}</strong>), and the total transferable credit is <strong>₹${s.totalTransferFmt}</strong>. Any incomplete verification keeps the disbursement hold active, and final credit is processed only after compliance confirmation is recorded on <strong>${s.dateStr}</strong>.`;
-
-    document.getElementById("chip-1").innerHTML = `<strong>Beneficiary &amp; Bank:</strong> ${s.holder} — ${s.bank} (${s.branch})`;
-    document.getElementById("chip-2").innerHTML = `<strong>Account &amp; IFSC:</strong> A/c ${s.acc} | IFSC ${s.ifsc}`;
-    document.getElementById("chip-3").innerHTML = `<strong>Loan &amp; Tax Applied:</strong> ₹${s.loanFmt} Principal | ${s.taxName}: ${s.chargePhrase}`;
-    document.getElementById("chip-4").innerHTML = `<strong>Total Amount Transfer:</strong> ₹${s.totalTransferFmt} | Date: ${s.dateStr}`;
-
-    document.getElementById("p-atoz").innerHTML =
-      `Account holder <strong>${s.holder}</strong> has Bank name <strong>${s.bank}</strong> with Charges listed as <strong>${s.chargePhrase}</strong> under <strong>${s.taxName}</strong> on Date <strong>${s.dateStr}</strong>. Entry status remains pending verification while Funds of <strong>₹${s.loanFmt}</strong> (Total Transferable Amount: <strong>₹${s.totalTransferFmt}</strong>) await clearance, Governing the pre-disbursement hold on Holder account <strong>${s.acc}</strong> with IFSC <strong>${s.ifsc}</strong>. Justification for the hold is incomplete tax verification, Keeping Loan amount <strong>₹${s.loanFmt}</strong> and total transfer <strong>₹${s.totalTransferFmt}</strong> paused until Mandatory bank fields and <strong>${s.taxName}</strong> checks are cleared. Number <strong>${s.acc}</strong> carries the <strong>${s.chargePhrase}</strong> verification charge on Principal <strong>₹${s.loanFmt}</strong>, Qualifying for release of <strong>₹${s.totalTransferFmt}</strong> only after Review on <strong>${s.dateStr}</strong> at <strong>${s.branch}</strong> branch. <strong>${s.taxName}</strong> explains why the loan is not going through yet, Under standard terms and conditions Verified for Withdrawal/disbursement once executed in Year 2026, ensuring Zero omitted details.`;
-
-    document.getElementById("f-left").textContent = `${s.holder} | ${s.bank} (${s.branch}) | A/c: ${s.acc} | ${s.dateStr}`;
-    document.getElementById("f-right").textContent = `REF: ${s.ref} • Total Transfer: ₹${s.totalTransferFmt}`;
+  function syncAdminUI() {
+    const p = getAdminProfile();
+    document.getElementById('topAdminName').textContent = p.name;
+    document.getElementById('topAdminEmail').textContent = p.email ? `(${p.email})` : '';
+    document.getElementById('outAdminBy').textContent = p.name;
+    document.getElementById('cfgAdminName').value = p.name;
+    document.getElementById('cfgAdminEmail').value = p.email;
+    document.getElementById('cfgAdminPass').value = p.pass;
   }
 
-  function resetDefaults(){
-    document.getElementById("in-title").value = DEFAULTS.title;
-    document.getElementById("in-ref").value = DEFAULTS.ref;
-    document.getElementById("in-date").value = DEFAULTS.date;
-    document.getElementById("in-holder").value = DEFAULTS.holder;
-    document.getElementById("in-bank").value = DEFAULTS.bank;
-    document.getElementById("in-branch").value = DEFAULTS.branch;
-    document.getElementById("in-status").value = DEFAULTS.status;
-    document.getElementById("in-acc").value = DEFAULTS.acc;
-    document.getElementById("in-ifsc").value = DEFAULTS.ifsc;
-    document.getElementById("in-loan").value = DEFAULTS.loan;
-    document.getElementById("in-tax-name").value = DEFAULTS.taxName;
-    document.getElementById("in-charge").value = DEFAULTS.charge;
-    document.getElementById("in-charge-mode").value = DEFAULTS.chargeMode;
-    document.getElementById("in-transfer-mode").value = DEFAULTS.transferMode;
-    syncDoc();
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+  function regenerateRef() {
+    randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    updateDoc();
   }
 
-  /* Direct Vector Corporate PDF Generator (Zero Photo, Zero Signature) */
-  function generateCorporatePDF(){
-    const s = getRecordState();
-    if(!window.jspdf || !window.jspdf.jsPDF){
-      window.print();
+  function resetAutoText() {
+    manualTextOverride = false;
+    updateDoc();
+  }
+
+  function loadLogo(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      uploadedLogoData = e.target.result;
+      document.getElementById('logoPreview').innerHTML = '<img src="' + uploadedLogoData + '" alt="Logo">';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function buildRefNumber(custName, itemType) {
+    const nameClean = (custName || 'CUST').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 4).padEnd(4, 'X');
+    const typeClean = (itemType || 'REC').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3).padEnd(3, 'X');
+    return `${typeClean}-${nameClean}-2026-${randomSuffix}`;
+  }
+
+  function updateDoc() {
+    const orgName = document.getElementById('inOrgName').value;
+    const orgSub = document.getElementById('inOrgSub').value;
+    const orgAddr = document.getElementById('inOrgAddr').value.replace(/\n/g, '<br>');
+
+    const custName = document.getElementById('inCustName').value;
+    const bankName = document.getElementById('inBankName').value;
+    const branchName = document.getElementById('inBranchName').value;
+    const accNo = document.getElementById('inAccNo').value;
+    const ifsc = document.getElementById('inIfsc').value;
+    const loanAmt = document.getElementById('inLoanAmt').value;
+    const itemType = document.getElementById('inItemType').value;
+    const charges = document.getElementById('inCharges').value;
+    const totalTransfer = document.getElementById('inTotalTransfer').value;
+    const date = document.getElementById('inDate').value;
+    const signatory = document.getElementById('inSignatory').value;
+
+    document.getElementById('outOrgName').textContent = orgName;
+    document.getElementById('outOrgSub').textContent = orgSub;
+    document.getElementById('outOrgAddr').innerHTML = orgAddr;
+
+    const refNo = buildRefNumber(custName, itemType);
+    document.getElementById('outRefNo').textContent = refNo;
+    document.getElementById('outTopDate').textContent = date;
+
+    document.getElementById('tCustName').innerHTML = `<strong>${custName}</strong>`;
+    document.getElementById('tBankName').textContent = bankName;
+    document.getElementById('tBranchName').textContent = branchName;
+    document.getElementById('tAccNo').textContent = accNo;
+    document.getElementById('tIfsc').textContent = ifsc;
+    document.getElementById('tLoanAmt').textContent = loanAmt;
+    document.getElementById('tItemType').textContent = itemType;
+    document.getElementById('tCharges').textContent = charges;
+    document.getElementById('tTotalTransfer').textContent = totalTransfer;
+    document.getElementById('tDate').textContent = date;
+
+    document.getElementById('sec2TitleType').textContent = itemType;
+    document.getElementById('outSignatory').textContent = signatory;
+
+    if (!manualTextOverride) {
+      document.getElementById('inStatusCustom').value =
+        `Internal Status: Logged for ${itemType} on file with target date ${date}.\n` +
+        `Record Notes: Entry for client ${custName}, bank account ${accNo} (IFSC: ${ifsc}) at ${bankName}, ${branchName} branch. Recorded loan figure: ${loanAmt}, scheduled transfer figure: ${totalTransfer}, verification item: ${itemType}, fee/charge note: ${charges}.`;
+
+      document.getElementById('inSummaryCustom').value =
+        `Client ${custName} | Bank: ${bankName} (${branchName}) | A/c: ${accNo} | IFSC: ${ifsc} | Loan Amount: ${loanAmt} | Item: ${itemType} | Fee Note: ${charges} | Target Date: ${date}.`;
+    }
+
+    renderParagraphsOnly();
+    document.getElementById('outFooterLeft').textContent = `${custName} | ${bankName} ${branchName} | A/c: ${accNo} | ${date}`;
+  }
+
+  function renderParagraphsOnly() {
+    manualTextOverride = true;
+    const stText = document.getElementById('inStatusCustom').value.replace(/\n/g, '<br>');
+    const smText = document.getElementById('inSummaryCustom').value.replace(/\n/g, '<br>');
+    document.getElementById('outStatusText').innerHTML = stText;
+    document.getElementById('outSummaryText').innerHTML = smText;
+  }
+
+  function getSavedRecords() {
+    try { return JSON.parse(localStorage.getItem(RECORDS_KEY)) || []; }
+    catch (e) { return []; }
+  }
+
+  function saveCurrentRecord() {
+    const rec = {
+      id: Date.now(),
+      refNo: document.getElementById('outRefNo').textContent,
+      orgName: document.getElementById('inOrgName').value,
+      orgSub: document.getElementById('inOrgSub').value,
+      orgAddr: document.getElementById('inOrgAddr').value,
+      custName: document.getElementById('inCustName').value,
+      bankName: document.getElementById('inBankName').value,
+      branchName: document.getElementById('inBranchName').value,
+      accNo: document.getElementById('inAccNo').value,
+      ifsc: document.getElementById('inIfsc').value,
+      loanAmt: document.getElementById('inLoanAmt').value,
+      itemType: document.getElementById('inItemType').value,
+      charges: document.getElementById('inCharges').value,
+      totalTransfer: document.getElementById('inTotalTransfer').value,
+      date: document.getElementById('inDate').value,
+      statusCustom: document.getElementById('inStatusCustom').value,
+      summaryCustom: document.getElementById('inSummaryCustom').value,
+      signatory: document.getElementById('inSignatory').value,
+      logoData: uploadedLogoData
+    };
+    const list = getSavedRecords();
+    list.unshift(rec);
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(list));
+    renderSavedList();
+    alert('Record saved in Admin List.');
+  }
+
+  function loadRecord(id) {
+    const rec = getSavedRecords().find(r => r.id === id);
+    if (!rec) return;
+    document.getElementById('inOrgName').value = rec.orgName || '';
+    document.getElementById('inOrgSub').value = rec.orgSub || '';
+    document.getElementById('inOrgAddr').value = rec.orgAddr || '';
+    document.getElementById('inCustName').value = rec.custName || '';
+    document.getElementById('inBankName').value = rec.bankName || '';
+    document.getElementById('inBranchName').value = rec.branchName || '';
+    document.getElementById('inAccNo').value = rec.accNo || '';
+    document.getElementById('inIfsc').value = rec.ifsc || '';
+    document.getElementById('inLoanAmt').value = rec.loanAmt || '';
+    document.getElementById('inItemType').value = rec.itemType || '';
+    document.getElementById('inCharges').value = rec.charges || '';
+    document.getElementById('inTotalTransfer').value = rec.totalTransfer || '';
+    document.getElementById('inDate').value = rec.date || '';
+    document.getElementById('inSignatory').value = rec.signatory || 'Authorized Officer';
+    if (rec.logoData) {
+      uploadedLogoData = rec.logoData;
+      document.getElementById('logoPreview').innerHTML = '<img src="' + uploadedLogoData + '" alt="Logo">';
+    }
+    document.getElementById('outRefNo').textContent = rec.refNo;
+    updateDoc();
+    document.getElementById('inStatusCustom').value = rec.statusCustom || '';
+    document.getElementById('inSummaryCustom').value = rec.summaryCustom || '';
+    renderParagraphsOnly();
+  }
+
+  function deleteRecord(id) {
+    const list = getSavedRecords().filter(r => r.id !== id);
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(list));
+    renderSavedList();
+  }
+
+  function renderSavedList() {
+    const list = getSavedRecords();
+    document.getElementById('savedCount').textContent = list.length;
+    const container = document.getElementById('savedRecordsList');
+    if (!list.length) {
+      container.innerHTML = '<div style="font-size:12px;color:#6b7280;">No saved records yet.</div>';
       return;
     }
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "portrait" });
-    const W = doc.internal.pageSize.getWidth();
-    const H = doc.internal.pageSize.getHeight();
-    const M = 36;
-    const CW = W - M * 2;
-
-    const NAVY = [8, 34, 71];
-    const ACCENT = [26, 95, 180];
-    const GOLD = [201, 150, 26];
-    const INK = [22, 35, 54];
-    const MUTED = [82, 100, 122];
-
-    function drawFooter(pageNo, totalPages){
-      doc.setFillColor(8, 34, 71);
-      doc.rect(0, H - 28, W, 28, "F");
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.8);
-      doc.setTextColor(219, 234, 254);
-      doc.text(`${s.holder} | ${s.bank} (${s.branch}) | A/c: ${s.acc} | ${s.dateStr}`, M, H - 11);
-      doc.text(`REF: ${s.ref} | Page ${pageNo} of ${totalPages}`, W - M, H - 11, { align: "right" });
-    }
-
-    // Top Gold + Navy Executive Header
-    doc.setFillColor(...GOLD);
-    doc.rect(0, 0, W, 5, "F");
-    doc.setFillColor(...NAVY);
-    doc.rect(0, 5, W, 118, "F");
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
-    doc.setTextColor(255, 213, 107);
-    doc.text(`REF: ${s.ref}`, M, 24);
-    doc.setTextColor(219, 234, 254);
-    doc.text(`DATE: ${s.dateStr.toUpperCase()}`, W - M, 24, { align: "right" });
-
-    doc.setDrawColor(45, 82, 134);
-    doc.line(M, 31, W - M, 31);
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(15.5);
-    doc.setTextColor(255, 255, 255);
-    doc.text(s.title, M, 50, { maxWidth: CW });
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8.8);
-    doc.setTextColor(219, 234, 254);
-    const subjText = `Subject: Loan Amount (Rs. ${s.loanFmt}), ${s.taxName} Charges (${s.chargePhrase}) & Total Amount Transfer (Rs. ${s.totalTransferFmt})`;
-    doc.text(subjText, M, 68, { maxWidth: CW });
-
-    // 4 KPI Boxes inside Header
-    const boxW = (CW - 18) / 4;
-    const kpis = [
-      { lbl: "BENEFICIARY", val: s.holder },
-      { lbl: "LOAN AMOUNT", val: `Rs. ${s.loanFmt}` },
-      { lbl: "TOTAL TRANSFER", val: `Rs. ${s.totalTransferFmt}` },
-      { lbl: "RECORD STATUS", val: s.status, warn: true }
-    ];
-    kpis.forEach((k, idx) => {
-      const bx = M + idx * (boxW + 6);
-      doc.setFillColor(18, 54, 105);
-      doc.setDrawColor(55, 98, 158);
-      doc.roundedRect(bx, 82, boxW, 32, 4, 4, "FD");
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.5);
-      doc.setTextColor(191, 216, 247);
-      doc.text(k.lbl, bx + 6, 92);
-      doc.setFontSize(7.6);
-      if(k.warn) doc.setTextColor(255, 213, 107);
-      else doc.setTextColor(255, 255, 255);
-      const valClip = doc.splitTextToSize(k.val, boxW - 12)[0] || k.val;
-      doc.text(valClip, bx + 6, 105);
-    });
-
-    let y = 142;
-
-    function sectionHeader(numTxt, titleTxt){
-      if(y > H - 120){
-        doc.addPage();
-        y = 42;
-      }
-      doc.setFillColor(...NAVY);
-      doc.roundedRect(M, y - 10, 56, 14, 3, 3, "F");
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7.2);
-      doc.setTextColor(255, 255, 255);
-      doc.text(numTxt, M + 28, y - 0.5, { align: "center" });
-
-      doc.setFontSize(9.8);
-      doc.setTextColor(...NAVY);
-      doc.text(titleTxt.toUpperCase(), M + 64, y);
-      doc.setDrawColor(215, 227, 240);
-      doc.line(M, y + 6, W - M, y + 6);
-      y += 16;
-    }
-
-    // Section 01 Table
-    sectionHeader("SECTION 01", "Bank Account, Tax & Financial Summary Table");
-    doc.autoTable({
-      startY: y,
-      head: [["S.NO.", "PARTICULARS", "RECORDED DETAILS"]],
-      body: [
-        ["01", "Account Holder Name", s.holder],
-        ["02", "Bank Name", s.bank],
-        ["03", "Branch Name", s.branch],
-        ["04", "Account Number", s.acc],
-        ["05", "IFSC Code", s.ifsc],
-        ["06", "Loan Amount", `Rs. ${s.loanFmt} (${s.loanWords})`],
-        ["07", "Applicable Tax Type", s.taxName],
-        ["08", "Tax Verification Charges", s.chargePhraseWithTotal],
-        ["09", "Total Amount Transfer", `Rs. ${s.totalTransferFmt} (${s.totalWords})`],
-        ["10", "Date of Record", s.dateStr]
-      ],
-      theme: "grid",
-      margin: { left: M, right: M },
-      headStyles: { fillColor: NAVY, textColor: [255,255,255], fontSize: 8, fontStyle: "bold" },
-      styles: { fontSize: 8.3, cellPadding: 5, textColor: INK, lineColor: [207, 219, 232] },
-      alternateRowStyles: { fillColor: [247, 250, 255] },
-      columnStyles: {
-        0: { cellWidth: 44, halign: "center", fontStyle: "bold", textColor: MUTED },
-        1: { cellWidth: 165, fontStyle: "bold", textColor: NAVY },
-        2: { fontStyle: "bold" }
-      }
-    });
-    y = doc.lastAutoTable.finalY + 18;
-
-    function drawPointCard(tag, title, bodyText, isAlert){
-      const lines = doc.splitTextToSize(bodyText, CW - 24);
-      const cardH = 30 + lines.length * 11.2;
-      if(y + cardH > H - 44){
-        doc.addPage();
-        y = 42;
-      }
-      if(isAlert){
-        doc.setFillColor(255, 249, 236);
-        doc.setDrawColor(232, 189, 85);
-      }else{
-        doc.setFillColor(251, 253, 255);
-        doc.setDrawColor(207, 219, 232);
-      }
-      doc.roundedRect(M, y, CW, cardH, 5, 5, "FD");
-      doc.setFillColor(...(isAlert ? [212, 148, 0] : ACCENT));
-      doc.rect(M, y, 4, cardH, "F");
-
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.5);
-      doc.setTextColor(...(isAlert ? [94, 62, 0] : NAVY));
-      doc.text(`[${tag.toUpperCase()}]  ${title}`, M + 12, y + 15);
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8.2);
-      doc.setTextColor(...(isAlert ? [94, 62, 0] : [34, 50, 71]));
-      doc.text(lines, M + 12, y + 28);
-      y += cardH + 10;
-    }
-
-    // Section 02
-    sectionHeader("SECTION 02", "Why Loan Disbursement Is Currently On Hold");
-    drawPointCard(
-      "Account Overview",
-      "Account & Beneficiary Overview",
-      `This record pertains to ${s.holder}, registered under ${s.bank}, ${s.branch} branch, Account Number ${s.acc}, with IFSC Code ${s.ifsc}. The sanctioned loan amount on file is Rs. ${s.loanFmt}, the applicable tax category is ${s.taxName} with charges recorded as ${s.chargePhrase}, and the total transferable disbursement amount is Rs. ${s.totalTransferFmt} as of ${s.dateStr}.`,
-      false
-    );
-    drawPointCard(
-      "Disbursement Hold",
-      "Reason Why the Loan Is Not Going Through Yet",
-      `The transfer of Rs. ${s.totalTransferFmt} (Loan Principal Rs. ${s.loanFmt} + ${s.taxName} adjustment) to Account Number ${s.acc} has not been released because mandatory pre-disbursement tax verification steps remain incomplete. Until the required verification entry—specifically the ${s.taxName} charges of ${s.chargePhrase}—is completed and logged in the processing ledger, the payout gateway remains on hold and funds are not credited to the account.`,
-      true
-    );
-
-    y += 4;
-    // Section 03
-    sectionHeader("SECTION 03", "Why Tax Verification Applies & Terms and Conditions");
-    drawPointCard(
-      "Tax Compliance",
-      `Why ${s.taxName} Applies`,
-      `Under standard tax deduction and financial compliance procedures, ${s.taxName} is conducted to validate tax ledger alignment and account eligibility prior to final fund release. Because this step is part of the pre-release audit trail, the file cannot move to final payout of Rs. ${s.totalTransferFmt} until the ${s.chargePhrase} verification requirement is recorded on ${s.dateStr}.`,
-      false
-    );
-    drawPointCard(
-      "Mandatory Terms",
-      "Terms & Conditions",
-      `All mandatory bank fields—Bank Name (${s.bank}), Branch Name (${s.branch}), Account Holder Name (${s.holder}), Account Number (${s.acc}), and IFSC Code (${s.ifsc})—must match official bank records. The loan principal is Rs. ${s.loanFmt}, the applicable tax is ${s.taxName} (${s.chargePhrase}), and the total transferable credit is Rs. ${s.totalTransferFmt}. Any incomplete verification keeps the disbursement hold active, and final credit is processed only after compliance confirmation is recorded on ${s.dateStr}.`,
-      false
-    );
-
-    y += 4;
-    // Section 04
-    sectionHeader("SECTION 04", "Complete A to Z Account & Compliance Record (Paragraph Format)");
-    drawPointCard(
-      "Complete Record",
-      "Official A-to-Z Compliance Statement (Zero Omitted Details)",
-      `Account holder ${s.holder} has Bank name ${s.bank} with Charges listed as ${s.chargePhrase} under ${s.taxName} on Date ${s.dateStr}. Entry status remains pending verification while Funds of Rs. ${s.loanFmt} (Total Transferable Amount: Rs. ${s.totalTransferFmt}) await clearance, Governing the pre-disbursement hold on Holder account ${s.acc} with IFSC ${s.ifsc}. Justification for the hold is incomplete tax verification, Keeping Loan amount Rs. ${s.loanFmt} and total transfer Rs. ${s.totalTransferFmt} paused until Mandatory bank fields and ${s.taxName} checks are cleared. Number ${s.acc} carries the ${s.chargePhrase} verification charge on Principal Rs. ${s.loanFmt}, Qualifying for release of Rs. ${s.totalTransferFmt} only after Review on ${s.dateStr} at ${s.branch} branch. ${s.taxName} explains why the loan is not going through yet, Under standard terms and conditions Verified for Withdrawal/disbursement once executed in Year 2026, ensuring Zero omitted details.`,
-      false
-    );
-
-    const totalPages = doc.internal.getNumberOfPages();
-    for(let p = 1; p <= totalPages; p++){
-      doc.setPage(p);
-      drawFooter(p, totalPages);
-    }
-
-    const safeName = s.ref.replace(/[^a-zA-Z0-9-_]/g, "_") + ".pdf";
-    doc.save(safeName);
+    container.innerHTML = list.map(r => `
+      <div class="saved-item">
+        <div class="saved-item-info">
+          <strong>${r.custName || 'Record'}</strong>
+          <span>${r.refNo} • ${r.itemType}</span>
+        </div>
+        <div class="mini-actions">
+          <button class="mini-btn" onclick="loadRecord(${r.id})">Open</button>
+          <button class="mini-btn" onclick="deleteRecord(${r.id})">Del</button>
+        </div>
+      </div>
+    `).join('');
   }
 
-  syncDoc();
+  function downloadPDF() {
+    const element = document.getElementById('pdfDocument');
+    const custName = (document.getElementById('inCustName').value || 'Record').trim().replace(/\s+/g, '_');
+    const opt = {
+      margin: 0,
+      filename: `${custName}_Company_Record.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+    html2pdf().set(opt).from(element).save();
+  }
+
+  syncAdminUI();
+  updateDoc();
+  renderSavedList();
 </script>
+
 </body>
 </html>
